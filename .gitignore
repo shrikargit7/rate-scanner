@@ -1,0 +1,9 @@
+venv/
+__pycache__/
+*.pyc
+
+# credentials — never commit these
+credentials.json
+gmail_oauth_credentials.json
+gmail_token.json
+.env

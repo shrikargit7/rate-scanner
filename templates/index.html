@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rate Scanner — Mortgage Rate Extractor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:    #0f2240;
+      --blue:    #1a4480;
+      --accent:  #2563eb;
+      --green:   #16a34a;
+      --red:     #dc2626;
+      --gold:    #b45309;
+      --bg:      #f4f6f9;
+      --surface: #ffffff;
+      --border:  #d1d9e6;
+      --text:    #1e293b;
+      --muted:   #64748b;
+      --radius:  10px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--navy);
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 60px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.25);
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      color: #fff;
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: .02em;
+    }
+    .logo svg { flex-shrink: 0; }
+    .tagline {
+      color: rgba(255,255,255,.5);
+      font-size: .8rem;
+      font-weight: 400;
+    }
+
+    /* ── Layout ── */
+    main {
+      max-width: 1100px;
+      margin: 2.5rem auto;
+      padding: 0 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.75rem;
+    }
+
+    /* ── Upload card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+    .card-title {
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1.25rem;
+    }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 2.5rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+    }
+    .drop-zone:hover,
+    .drop-zone.drag-over { border-color: var(--accent); background: #eff6ff; }
+
+    .drop-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .drop-icon {
+      width: 48px; height: 48px; margin: 0 auto 1rem;
+      background: #dbeafe; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .drop-icon svg { color: var(--accent); }
+    .drop-label { font-size: .95rem; color: var(--text); font-weight: 500; }
+    .drop-sub   { font-size: .8rem; color: var(--muted); margin-top: .3rem; }
+
+    .file-selected {
+      display: none;
+      align-items: center;
+      gap: .75rem;
+      margin-top: 1rem;
+      padding: .75rem 1rem;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      font-size: .88rem;
+      color: var(--green);
+    }
+    .file-selected.visible { display: flex; }
+    .file-name { font-weight: 600; color: var(--text); }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: .45rem;
+      padding: .65rem 1.4rem;
+      font-size: .88rem; font-weight: 600;
+      border: none; border-radius: 8px;
+      cursor: pointer; transition: filter .15s, transform .1s;
+      text-decoration: none;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-primary:disabled { background: #93c5fd; cursor: not-allowed; filter: none; transform: none; }
+    .btn-success { background: var(--green); color: #fff; }
+    .btn-success:hover { filter: brightness(1.08); }
+    .btn-sheets { background: #1a6e3c; color: #fff; }
+    .btn-sheets:hover { filter: brightness(1.08); }
+    .btn-sheets:disabled { background: #6da889; cursor: not-allowed; filter: none; transform: none; }
+    .btn-gmail  { background: #c5221f; color: #fff; }
+    .btn-gmail:hover { filter: brightness(1.1); }
+    .btn-gmail:disabled { background: #e28a89; cursor: not-allowed; filter: none; transform: none; }
+
+    .sheets-status {
+      display: none;
+      align-items: center;
+      gap: .5rem;
+      font-size: .85rem;
+      padding: .5rem .9rem;
+      border-radius: 8px;
+    }
+    .sheets-status.ok  { display: flex; background: #f0fdf4; border: 1px solid #bbf7d0; color: var(--green); }
+    .sheets-status.err { display: flex; background: #fef2f2; border: 1px solid #fecaca; color: var(--red); }
+
+    .gmail-desc { font-size: .88rem; color: var(--muted); margin-bottom: 1.25rem; }
+    .gmail-auth-note { font-size: .88rem; color: var(--muted); margin-bottom: .75rem; }
+    .gmail-cmd {
+      display: inline-block;
+      background: #1e293b;
+      color: #7dd3fc;
+      font-family: ui-monospace, monospace;
+      font-size: .85rem;
+      padding: .45rem .9rem;
+      border-radius: 6px;
+    }
+    .gmail-connected-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      font-size: .8rem;
+      font-weight: 600;
+      color: var(--green);
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 20px;
+      padding: .3rem .75rem;
+      margin-bottom: 1rem;
+    }
+    .gmail-result {
+      display: none;
+      margin-top: 1rem;
+      padding: .8rem 1rem;
+      border-radius: 8px;
+      font-size: .88rem;
+      line-height: 1.5;
+    }
+    .gmail-result.ok  { display: block; background: #f0fdf4; border: 1px solid #bbf7d0; color: var(--green); }
+    .gmail-result.err { display: block; background: #fef2f2; border: 1px solid #fecaca; color: var(--red); }
+
+    .action-row {
+      display: flex; align-items: center; gap: 1rem; margin-top: 1.5rem; flex-wrap: wrap;
+    }
+
+    /* ── Spinner ── */
+    .spinner-wrap {
+      display: none;
+      align-items: center;
+      gap: .6rem;
+      color: var(--muted);
+      font-size: .88rem;
+    }
+    .spinner-wrap.visible { display: flex; }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Error ── */
+    .error-bar {
+      display: none;
+      padding: .8rem 1rem;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      color: var(--red);
+      font-size: .88rem;
+      align-items: center;
+      gap: .5rem;
+    }
+    .error-bar.visible { display: flex; }
+
+    /* ── Results ── */
+    .results-header {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .results-meta { font-size: .82rem; color: var(--muted); }
+    .results-meta strong { color: var(--text); }
+
+    /* Filter row */
+    .filters {
+      display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.25rem;
+    }
+    .filter-select {
+      padding: .45rem .75rem;
+      font-size: .82rem;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .filter-select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    thead { background: var(--navy); color: #fff; }
+    thead th {
+      padding: .85rem 1.1rem;
+      text-align: left;
+      font-weight: 600;
+      font-size: .78rem;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+    thead th:hover { background: #162d56; }
+    thead th .sort-icon { margin-left: .35rem; opacity: .5; }
+    thead th.sorted .sort-icon { opacity: 1; }
+
+    tbody tr { border-bottom: 1px solid var(--border); transition: background .12s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #f8fafc; }
+    tbody td { padding: .8rem 1.1rem; }
+
+    .badge {
+      display: inline-block;
+      padding: .25rem .65rem;
+      border-radius: 20px;
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+    }
+    .badge-fixed    { background: #dbeafe; color: #1d4ed8; }
+    .badge-variable { background: #fef9c3; color: #854d0e; }
+
+    .rate-cell { font-size: 1rem; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--muted);
+    }
+    .empty-state svg { margin: 0 auto .75rem; display: block; opacity: .35; }
+
+    /* ── Responsive ── */
+    @media (max-width: 600px) {
+      header { padding: 0 1rem; }
+      main   { margin: 1.5rem auto; padding: 0 1rem; }
+      .card  { padding: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M6 8h4M6 11h6"/><path d="M16 9l2 2-2 2"/></svg>
+    Rate Scanner
+    <span class="tagline">Mortgage Rate Extractor</span>
+  </div>
+</header>
+
+<main>
+  <!-- Upload -->
+  <div class="card">
+    <p class="card-title">Upload Rate Sheet</p>
+
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg,.webp" />
+      <div class="drop-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <p class="drop-label">Drop your rate sheet here, or click to browse</p>
+      <p class="drop-sub">Supports PDF, PNG, JPG, WebP &mdash; up to 32 MB</p>
+    </div>
+
+    <div class="file-selected" id="fileSelected">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+      <span>Selected: <span class="file-name" id="selectedName"></span></span>
+    </div>
+
+    <div class="action-row">
+      <button class="btn btn-primary" id="extractBtn" disabled onclick="extractRates()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        Extract Rates
+      </button>
+      <div class="spinner-wrap" id="spinner">
+        <div class="spinner"></div>
+        Analyzing with Claude&hellip;
+      </div>
+    </div>
+
+    <div class="error-bar" id="errorBar">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span id="errorMsg"></span>
+    </div>
+  </div>
+
+  <!-- Gmail Pipeline -->
+  <div class="card">
+    <p class="card-title">Gmail Pipeline</p>
+    <p class="gmail-desc">Scan the last 50 unread emails for mortgage rate sheets and auto-log them to Google Sheets.</p>
+
+    <!-- Not connected -->
+    <div id="gmailConnectState">
+      <p class="gmail-auth-note">Authenticate once by running this in your terminal, then refresh this page:</p>
+      <code class="gmail-cmd">python auth_setup.py</code>
+    </div>
+
+    <!-- Connected -->
+    <div id="gmailScanState" style="display:none">
+      <p class="gmail-connected-badge">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+        Gmail connected
+      </p>
+      <div class="action-row">
+        <button class="btn btn-gmail" id="gmailBtn" onclick="scanGmail()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+          Scan Gmail
+        </button>
+        <div class="spinner-wrap" id="gmailSpinner">
+          <div class="spinner"></div>
+          Scanning inbox&hellip;
+        </div>
+      </div>
+      <div class="gmail-result" id="gmailResult"></div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="card" id="resultsCard" style="display:none">
+    <div class="results-header">
+      <p class="card-title" style="margin-bottom:0">Extracted Rates</p>
+      <div style="display:flex;align-items:center;gap:.75rem;flex-wrap:wrap">
+        <span class="results-meta">
+          <strong id="resultCount">0</strong> rates from <strong id="resultFile">—</strong>
+        </span>
+        <button class="btn btn-success" onclick="downloadCSV()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download CSV
+        </button>
+        <button class="btn btn-sheets" id="sheetsBtn" onclick="pushToSheets()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+          Send to Sheets
+        </button>
+      </div>
+    </div>
+
+    <div class="filters">
+      <select class="filter-select" id="filterType" onchange="renderTable()">
+        <option value="">All Rate Types</option>
+        <option value="Fixed">Fixed</option>
+        <option value="Variable">Variable</option>
+      </select>
+      <select class="filter-select" id="filterTerm" onchange="renderTable()">
+        <option value="">All Terms</option>
+      </select>
+    </div>
+
+    <div class="sheets-status" id="sheetsStatus"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortBy('lender_name')" id="th-lender">Lender <span class="sort-icon">↕</span></th>
+            <th onclick="sortBy('rate_type')"   id="th-type">Rate Type <span class="sort-icon">↕</span></th>
+            <th onclick="sortBy('term_length')" id="th-term">Term <span class="sort-icon">↕</span></th>
+            <th onclick="sortBy('rate_percentage')" id="th-rate" class="sorted">Rate (%) <span class="sort-icon">↑</span></th>
+          </tr>
+        </thead>
+        <tbody id="ratesBody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script>
+  let allRates    = [];
+  let currentFile = "";
+  let sortKey     = "rate_percentage";
+  let sortAsc     = true;
+
+  // ── File selection ──
+  const fileInput  = document.getElementById("fileInput");
+  const dropZone   = document.getElementById("dropZone");
+  const extractBtn = document.getElementById("extractBtn");
+
+  fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
+
+  dropZone.addEventListener("dragover",  e => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+  dropZone.addEventListener("drop", e => {
+    e.preventDefault();
+    dropZone.classList.remove("drag-over");
+    const f = e.dataTransfer.files[0];
+    if (f) { fileInput.files = e.dataTransfer.files; setFile(f); }
+  });
+
+  function setFile(f) {
+    if (!f) return;
+    document.getElementById("selectedName").textContent = f.name;
+    document.getElementById("fileSelected").classList.add("visible");
+    extractBtn.disabled = false;
+    hideError();
+  }
+
+  // ── Extract ──
+  async function extractRates() {
+    const file = fileInput.files[0];
+    if (!file) return;
+
+    extractBtn.disabled = true;
+    document.getElementById("spinner").classList.add("visible");
+    hideError();
+    document.getElementById("resultsCard").style.display = "none";
+    const ss = document.getElementById("sheetsStatus");
+    if (ss) { ss.className = "sheets-status"; ss.textContent = ""; }
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const res  = await fetch("/extract", { method: "POST", body: formData });
+      const data = await res.json();
+
+      if (!res.ok || data.error) {
+        showError(data.error || "Extraction failed. Please try again.");
+        return;
+      }
+
+      allRates    = data.rates;
+      currentFile = data.filename;
+      populateTermFilter();
+      renderTable();
+
+      document.getElementById("resultCount").textContent = allRates.length;
+      document.getElementById("resultFile").textContent  = currentFile;
+      document.getElementById("resultsCard").style.display = "block";
+      document.getElementById("resultsCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+    } catch (err) {
+      showError("Network error — make sure the server is running.");
+    } finally {
+      document.getElementById("spinner").classList.remove("visible");
+      extractBtn.disabled = false;
+    }
+  }
+
+  // ── Filters & sorting ──
+  function populateTermFilter() {
+    const terms = [...new Set(allRates.map(r => r.term_length))].sort();
+    const sel   = document.getElementById("filterTerm");
+    sel.innerHTML = '<option value="">All Terms</option>';
+    terms.forEach(t => { const o = document.createElement("option"); o.value = o.textContent = t; sel.appendChild(o); });
+  }
+
+  function sortBy(key) {
+    if (sortKey === key) { sortAsc = !sortAsc; } else { sortKey = key; sortAsc = true; }
+    document.querySelectorAll("thead th").forEach(th => th.classList.remove("sorted"));
+    const thMap = { lender_name: "th-lender", rate_type: "th-type", term_length: "th-term", rate_percentage: "th-rate" };
+    const th = document.getElementById(thMap[key]);
+    th.classList.add("sorted");
+    th.querySelector(".sort-icon").textContent = sortAsc ? "↑" : "↓";
+    renderTable();
+  }
+
+  function getFiltered() {
+    const type = document.getElementById("filterType").value;
+    const term = document.getElementById("filterTerm").value;
+    return allRates.filter(r =>
+      (!type || r.rate_type === type) &&
+      (!term || r.term_length === term)
+    );
+  }
+
+  function renderTable() {
+    const rows = getFiltered().sort((a, b) => {
+      const av = a[sortKey], bv = b[sortKey];
+      if (typeof av === "number") return sortAsc ? av - bv : bv - av;
+      return sortAsc ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+    });
+
+    const tbody = document.getElementById("ratesBody");
+
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="4">
+        <div class="empty-state">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          No rates match the current filters.
+        </div></td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.map(r => {
+      const isFixed = r.rate_type === "Fixed";
+      const badge   = isFixed
+        ? `<span class="badge badge-fixed">Fixed</span>`
+        : `<span class="badge badge-variable">Variable</span>`;
+      const rate    = typeof r.rate_percentage === "number"
+        ? r.rate_percentage.toFixed(2) + "%"
+        : r.rate_percentage;
+      return `<tr>
+        <td>${escHtml(r.lender_name)}</td>
+        <td>${badge}</td>
+        <td>${escHtml(r.term_length)}</td>
+        <td class="rate-cell">${escHtml(rate)}</td>
+      </tr>`;
+    }).join("");
+  }
+
+  // ── Gmail Pipeline ──
+  async function checkGmailAuth() {
+    try {
+      const res  = await fetch("/auth/gmail/status");
+      const data = await res.json();
+      if (data.connected) {
+        document.getElementById("gmailConnectState").style.display = "none";
+        document.getElementById("gmailScanState").style.display    = "block";
+      }
+    } catch {}
+  }
+  checkGmailAuth();
+
+  async function scanGmail() {
+    const btn     = document.getElementById("gmailBtn");
+    const spinner = document.getElementById("gmailSpinner");
+    const result  = document.getElementById("gmailResult");
+    btn.disabled  = true;
+    spinner.classList.add("visible");
+    result.className   = "gmail-result";
+    result.textContent = "";
+
+    try {
+      const res  = await fetch("/scan-gmail", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        result.className   = "gmail-result err";
+        result.textContent = "✗ " + (data.error || "Scan failed.");
+      } else {
+        result.className = "gmail-result ok";
+        result.innerHTML =
+          `✓ Scanned <strong>${data.scanned}</strong> emails — ` +
+          `checked <strong>${data.checked}</strong> for rate content — ` +
+          `<strong>${data.identified}</strong> identified as rate sheets — ` +
+          `<strong>${data.with_media}</strong> had attachments/images — ` +
+          `added <strong>${data.rows_added}</strong> rows to Sheets.`;
+      }
+    } catch {
+      result.className   = "gmail-result err";
+      result.textContent = "✗ Network error — could not reach the server.";
+    } finally {
+      btn.disabled = false;
+      spinner.classList.remove("visible");
+    }
+  }
+
+  // ── Google Sheets ──
+  async function pushToSheets() {
+    const btn    = document.getElementById("sheetsBtn");
+    const status = document.getElementById("sheetsStatus");
+    btn.disabled = true;
+    status.className = "sheets-status";
+    status.textContent = "";
+
+    try {
+      const res  = await fetch("/push-to-sheets", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ rates: allRates }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        status.className   = "sheets-status err";
+        status.textContent = "✗ " + (data.error || "Failed to push to Sheets.");
+      } else {
+        status.className   = "sheets-status ok";
+        status.textContent = `✓ Saved ${data.rows_added} rows as ${data.lendee}`;
+      }
+    } catch {
+      status.className   = "sheets-status err";
+      status.textContent = "✗ Network error — could not reach the server.";
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ── Download ──
+  async function downloadCSV() {
+    const filtered = getFiltered();
+    try {
+      const res  = await fetch("/download", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ rates: filtered, filename: currentFile }),
+      });
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement("a");
+      a.href     = url;
+      a.download = res.headers.get("Content-Disposition")?.match(/filename="?([^"]+)"?/)?.[1] || "rates.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      showError("Failed to download CSV.");
+    }
+  }
+
+  // ── Helpers ──
+  function showError(msg) { document.getElementById("errorMsg").textContent = msg; document.getElementById("errorBar").classList.add("visible"); }
+  function hideError()    { document.getElementById("errorBar").classList.remove("visible"); }
+  function escHtml(s)     { return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+</script>
+
+</body>
+</html>
