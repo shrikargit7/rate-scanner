@@ -1,4 +1,4 @@
-# Rate Scanner
+# Mortgage Rate Scanner
 
 A web app that extracts mortgage rates from uploaded rate sheets and a Gmail inbox, then logs them to Google Sheets.
 
